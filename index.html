@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Locadora Premium — Offline</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --card: #161b22;
+      --muted: #8b949e;
+      --text: #e6edf3;
+      --primary: #2f81f7;
+      --accent: #58a6ff;
+      --success: #2ea043;
+      --danger: #f85149;
+      --border: #30363d;
+      --shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: radial-gradient(1200px 600px at 20% 0%, #0b0f15, #0f131a);
+      color: var(--text); font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .app-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 24px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: rgba(15,19,26,0.8); backdrop-filter: blur(6px);
+    }
+    .logo { font-weight: 800; letter-spacing: 0.3px; }
+    .logo span { color: var(--accent); }
+    .nav { display: flex; gap: 8px; }
+    .nav-btn {
+      background: transparent; color: var(--text); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 10px; cursor: pointer; transition: all .2s;
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .user { display: flex; align-items: center; gap: 12px; }
+    .outline {
+      background: transparent; color: var(--muted); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 8px; cursor: pointer;
+    }
+    .outline:hover { color: var(--accent); border-color: var(--accent); }
+    main#view { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    .card {
+      background: linear-gradient(180deg, #10151c, #0f131a 60%);
+      border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: var(--shadow);
+    }
+    .hidden { display: none; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    label { display: block; font-size: 14px; color: var(--muted); margin: 8px 0 6px; }
+    input, select {
+      width: 100%; background: #0e1218; color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    }
+    button {
+      margin-top: 12px; padding: 10px 14px; border-radius: 10px; border: none; cursor: pointer; background: var(--primary); color: #fff;
+      transition: transform .1s ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    button.primary { background: var(--accent); }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 12px; }
+    .item-card {
+      background: #0e1218; border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .item-card h4 { margin: 0; }
+    .price { font-weight: 700; color: var(--success); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center;
+    }
+    .modal-content {
+      background: #0f131a; border: 1px solid var(--border); border-radius: 16px; padding: 20px; width: 420px; box-shadow: var(--shadow); position: relative;
+    }
+    .close {
+      position: absolute; right: 12px; top: 10px; background: transparent; color: var(--muted); font-size: 22px; border: 1px solid var(--border);
+    }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #0b0f15; padding: 6px 8px; border-radius: 8px; display: inline-block; margin-top: 4px; }
+    #qrcode { margin: 14px 0; display: flex; align-items: center; justify-content: center; height: 200px; }
+    .app-footer { text-align: center; color: var(--muted); padding: 24px; }
+    .pfpj { display: flex; gap: 12px; margin: 8px 0; }
+    .muted { color: var(--muted); font-size: 14px; }
+  </style>
+  <!-- QRCode.js (CDN) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="logo">Locadora<span>Premium</span></div>
+    <nav class="nav">
+      <button class="nav-btn" data-view="home">Home</button>
+      <button class="nav-btn" data-view="alugar">Alugar</button>
+      <button class="nav-btn" data-view="comprar">Comprar</button>
+      <button class="nav-btn" data-view="servicos">Serviços</button>
+      <button class="nav-btn" data-view="pagamentos">Pagamentos</button>
+    </nav>
+    <div class="user">
+      <span id="userInfo"></span>
+      <button id="logoutBtn" class="outline">Sair</button>
+    </div>
+  </header>
+
+  <main id="view">
+    <!-- Home / Login -->
+    <section class="card" id="homeView">
+      <h1>Bem-vindo à Locadora Premium</h1>
+      <p>Entre ou cadastre-se para continuar.</p>
+
+      <div class="grid2">
+        <div>
+          <h3>Cadastro</h3>
+          <label>Email</label>
+          <input type="email" id="regEmail" placeholder="seuemail@exemplo.com" />
+          <label>Tipo</label>
+          <div class="pfpj">
+            <label><input type="radio" name="regType" value="PF" checked /> Pessoa Física (PF)</label>
+            <label><input type="radio" name="regType" value="PJ" /> Pessoa Jurídica (PJ)</label>
+          </div>
+          <button id="registerBtn">Cadastrar</button>
+        </div>
+        <div>
+          <h3>Login</h3>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="seuemail@exemplo.com" />
+          <button id="loginBtn">Entrar</button>
+          <p class="muted">Dica: faça o cadastro primeiro e depois use o mesmo email para login.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alugar -->
+    <section class="card hidden" id="alugarView">
+      <h2>Alugar veículos</h2>
+      <div id="alugarList" class="cards"></div>
+    </section>
+
+    <!-- Comprar -->
+    <section class="card hidden" id="comprarView">
+      <h2>Comprar veículos</h2>
+      <div id="comprarList" class="cards"></div>
+    </section>
+
+    <!-- Serviços -->
+    <section class="card hidden" id="servicosView">
+      <h2>Serviços mecânicos</h2>
+      <p>Agende sua revisão. Exemplo: Revisão custa 1000 reais.</p>
+      <div id="servicosList" class="cards"></div>
+    </section>
+
+    <!-- Pagamentos -->
+    <section class="card hidden" id="pagamentosView">
+      <h2>Meus pagamentos</h2>
+      <div id="ordersList" class="cards"></div>
+
+      <div id="paymentModal" class="modal hidden">
+        <div class="modal-content">
+          <button id="closeModal" class="close">×</button>
+          <h3>Pagamento</h3>
+          <p><strong>Pedido:</strong> <span id="pmOrderId"></span></p>
+          <p><strong>Item:</strong> <span id="pmItem"></span></p>
+          <p><strong>Valor:</strong> R$ <span id="pmAmount"></span></p>
+          <p><strong>Código de pagamento:</strong> <span id="pmCode" class="code"></span></p>
+          <div id="qrcode"></div>
+          <button id="confirmPay" class="primary">Confirmar pagamento</button>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <small>© 2025 Locadora Premium — Foz do Iguaçu, PR</small>
+  </footer>
+
+  <script>
+    // --- Estado e "banco" local (localStorage) ---
+    const DB = {
+      key: 'locadora-premium-db',
+      load() {
+        const raw = localStorage.getItem(this.key);
+        if (!raw) return { users: [], orders: [] };
+        try { return JSON.parse(raw); } catch { return { users: [], orders: [] }; }
+      },
+      save(data) { localStorage.setItem(this.key, JSON.stringify(data)); },
+      reset() { localStorage.removeItem(this.key); }
+    };
+
+    const state = {
+      user: null,
+      cars: [
+        { id: 'c1', name: 'Sedan Conforto', daily: 180, price: 90000 },
+        { id: 'c2', name: 'SUV Familiar', daily: 250, price: 120000 },
+        { id: 'c3', name: 'Hatch Econômico', daily: 150, price: 70000 }
+      ],
+      services: [
+        { id: 's1', name: 'Revisão completa', amount: 1000 },
+        { id: 's2', name: 'Troca de óleo', amount: 250 },
+        { id: 's3', name: 'Alinhamento e balanceamento', amount: 180 }
+      ],
+      orders: [],
+      currentView: 'home',
+      currentPayment: null
+    };
+
+    // --- Utilidades ---
+    const uuid = () => 'xxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+
+    const money = v => (Number(v).toFixed(2));
+
+    function notify(msg) { alert(msg); }
+
+    function daysPrompt() {
+      const v = prompt('Quantos dias deseja alugar?', '3');
+      const n = Number(v);
+      if (!Number.isFinite(n) || n <= 0) return null;
+      return n;
+    }
+
+    // --- Navegação ---
+    function setView(view) {
+      state.currentView = view;
+      ['homeView','alugarView','comprarView','servicosView','pagamentosView'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', !id.startsWith(view));
+      });
+      if (view === 'alugar') renderAlugar();
+      if (view === 'comprar') renderComprar();
+      if (view === 'servicos') renderServicos();
+      if (view === 'pagamentos') renderPayments();
+    }
+
+    function initNav() {
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          const v = b.dataset.view;
+          if (!state.user && v !== 'home') return notify('Faça login para continuar.');
+          setView(v);
+        });
+      });
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        state.user = null;
+        document.getElementById('userInfo').textContent = '';
+        setView('home');
+      });
+    }
+
+    function renderUser() {
+      const el = document.getElementById('userInfo');
+      if (state.user) el.textContent = `${state.user.email} • ${state.user.type}`;
+    }
+
+    // --- DB: usuários e pedidos ---
+    function dbAddUser(email, type) {
+      const db = DB.load();
+      const exists = db.users.find(u => u.email === email);
+      if (exists) throw new Error('Usuário já cadastrado');
+      const user = { id: uuid(), email, type };
+      db.users.push(user);
+      DB.save(db);
+      return user;
+    }
+
+    function dbGetUser(email) {
+      const db = DB.load();
+      return db.users.find(u => u.email === email) || null;
+    }
+
+    function dbAddOrder(userId, type, item, amount) {
+      const db = DB.load();
+      const order = {
+        id: uuid(),
+        userId,
+        type,
+        item: { id: item.id, name: item.name },
+        amount,
+        status: 'PENDENTE',
+        paymentCode: `PAY-${uuid()}`
+      };
+      db.orders.push(order);
+      DB.save(db);
+      return order;
+    }
+
+    function dbGetOrders(userId) {
+      const db = DB.load();
+      return db.orders.filter(o => o.userId === userId);
+    }
+
+    function dbMarkPaid(orderId, userId) {
+      const db = DB.load();
+      const ord = db.orders.find(o => o.id === orderId && o.userId === userId);
+      if (!ord) throw new Error('Pedido não encontrado');
+      ord.status = 'PAGO';
+      DB.save(db);
+      return ord;
+    }
+
+    // --- UI helpers ---
+    function cardHTML({ title, description, priceLabel, actions = [] }) {
+      const wrap = document.createElement('div');
+      wrap.className = 'item-card';
+      const h = document.createElement('h4');
+      h.textContent = title;
+      const d = document.createElement('p');
+      d.textContent = description;
+      const p = document.createElement('div');
+      p.className = 'price';
+      p.textContent = priceLabel;
+      const act = document.createElement('div');
+      act.className = 'actions';
+      actions.forEach(a => {
+        const btn = document.createElement('button');
+        btn.textContent = a.label;
+        btn.className = a.primary ? 'primary' : '';
+        btn.addEventListener('click', a.onClick);
+        act.appendChild(btn);
+      });
+      wrap.append(h, d, p, act);
+      return wrap;
+    }
+
+    // --- Renderizações ---
+    function renderAlugar() {
+      const root = document.getElementById('alugarList');
+      root.innerHTML = '';
+      state.cars.forEach(car => {
+        const node = cardHTML({
+          title: car.name,
+          description: `Diária R$ ${money(car.daily)}`,
+          priceLabel: `A partir de R$ ${money(car.daily)}/dia`,
+          actions: [
+            { label: 'Calcular', onClick: () => {
+                const d = daysPrompt(); if (d == null) return;
+                notify(`Total: R$ ${money(car.daily * d)} para ${d} dias`);
+              }
+            },
+            { label: 'Alugar', primary: true, onClick: () => {
+                const d = daysPrompt(); if (d == null) return;
+                const ord = dbAddOrder(state.user.id, 'ALUGUEL', car, car.daily * d);
+                state.orders.push(ord);
+                notify(`Pedido criado: ${ord.id} • Valor R$ ${money(ord.amount)}`);
+                setView('pagamentos');
+              }
+            }
+          ]
+        });
+        root.appendChild(node);
+      });
+    }
+
+    function renderComprar() {
+      const root = document.getElementById('comprarList');
+      root.innerHTML = '';
+      state.cars.forEach(car => {
+        const node = cardHTML({
+          title: car.name,
+          description: 'Compra imediata com garantia premium.',
+          priceLabel: `Preço R$ ${money(car.price)}`,
+          actions: [
+            { label: 'Detalhes', onClick: () => notify(`Detalhes de ${car.name}`) },
+            { label: 'Comprar', primary: true, onClick: () => {
+                const ord = dbAddOrder(state.user.id, 'COMPRA', car, car.price);
+                state.orders.push(ord);
+                notify(`Pedido criado: ${ord.id} • Valor R$ ${money(ord.amount)}`);
+                setView('pagamentos');
+              }
+            }
+          ]
+        });
+        root.appendChild(node);
+      });
+    }
+
+    function renderServicos() {
+      const root = document.getElementById('servicosList');
+      root.innerHTML = '';
+      state.services.forEach(svc => {
+        const node = cardHTML({
+          title: svc.name,
+          description: 'Serviço realizado por equipe técnica especializada.',
+          priceLabel: `Valor R$ ${money(svc.amount)}`,
+          actions: [
+            { label: 'Agendar', primary: true, onClick: () => {
+                const ord = dbAddOrder(state.user.id, 'SERVICO', svc, svc.amount);
+                state.orders.push(ord);
+                notify(`Agendado: ${ord.item.name} • Pedido ${ord.id} • R$ ${money(ord.amount)}`);
+                setView('pagamentos');
+              }
+            }
+          ]
+        });
+        root.appendChild(node);
+      });
+    }
+
+    function loadOrders() {
+      state.orders = dbGetOrders(state.user.id);
+    }
+
+    function renderPayments() {
+      loadOrders();
+      const root = document.getElementById('ordersList');
+      root.innerHTML = '';
+
+      if (state.orders.length === 0) {
+        root.innerHTML = '<p class="muted">Nenhum pedido encontrado.</p>';
+        return;
+      }
+
+      state.orders.forEach(ord => {
+        const node = cardHTML({
+          title: `${ord.type} — ${ord.item.name}`,
+          description: `Status: ${ord.status}`,
+          priceLabel: `Valor R$ ${money(ord.amount)}`,
+          actions: [
+            { label: 'Pagar', primary: true, onClick: () => openPayment(ord) }
+          ]
+        });
+        root.appendChild(node);
+      });
+    }
+
+    // --- Pagamento e QR ---
+    function openPayment(order) {
+      state.currentPayment = order;
+      document.getElementById('pmOrderId').textContent = order.id;
+      document.getElementById('pmItem').textContent = order.item.name;
+      document.getElementById('pmAmount').textContent = money(order.amount);
+      document.getElementById('pmCode').textContent = order.paymentCode;
+
+      const qrRoot = document.getElementById('qrcode');
+      qrRoot.innerHTML = '';
+      // Payload simples; pode ser substituído por EMVCo/PIX real
+      const payload = `LOCADORA|ORDER=${order.id}|AMOUNT=${money(order.amount)}|CODE=${order.paymentCode}`;
+      new QRCode(qrRoot, {
+        text: payload,
+        width: 180,
+        height: 180,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+
+      document.getElementById('paymentModal').classList.remove('hidden');
+    }
+
+    function closePayment() {
+      document.getElementById('paymentModal').classList.add('hidden');
+      state.currentPayment = null;
+    }
+
+    function confirmPayment() {
+      if (!state.currentPayment) return;
+      try {
+        const ord = dbMarkPaid(state.currentPayment.id, state.user.id);
+        notify('Pagamento confirmado!');
+        closePayment();
+        renderPayments();
+      } catch (e) {
+        notify(e.message);
+      }
+    }
+
+    // --- Autenticação local ---
+    function initAuth() {
+      document.getElementById('registerBtn').addEventListener('click', () => {
+        const email = document.getElementById('regEmail').value.trim();
+        const type = document.querySelector('input[name="regType"]:checked')?.value;
+        if (!email) return notify('Informe o email.');
+        try {
+          const user = dbAddUser(email, type);
+          state.user = user;
+          renderUser();
+          setView('alugar');
+        } catch (e) {
+          notify(e.message);
+        }
+      });
+
+      document.getElementById('loginBtn').addEventListener('click', () => {
+        const email = document.getElementById('loginEmail').value.trim();
+        if (!email) return notify('Informe o email.');
+        const user = dbGetUser(email);
+        if (!user) return notify('Usuário não encontrado. Cadastre-se.');
+        state.user = user;
+        renderUser();
+        setView('alugar');
+      });
+
+      document.getElementById('closeModal').addEventListener('click', closePayment);
+      document.getElementById('confirmPay').addEventListener('click', confirmPayment);
+    }
+
+    // --- Boot ---
+    window.addEventListener('DOMContentLoaded', () => {
+      initNav();
+      initAuth();
+      setView('home');
+    });
+  </script>
+</body>
+</html>
